@@ -1,0 +1,852 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>케덕 HTML 미리보기 툴</title>
+  <style>
+    :root {
+      --bg: #0b0c10;
+      --panel: rgba(20, 22, 30, .86);
+      --panel-strong: #151722;
+      --line: rgba(255, 255, 255, .12);
+      --line-strong: rgba(255, 255, 255, .22);
+      --text: #f7f1e8;
+      --muted: #a8adbd;
+      --faint: #747a8f;
+      --accent: #ff78b7;
+      --accent-2: #8f7aff;
+      --good: #72e6a3;
+      --warn: #ffd36a;
+      --danger: #ff7b7b;
+      --shadow: 0 18px 60px rgba(0, 0, 0, .38);
+      --radius: 22px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+      --sans: Pretendard, Inter, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+
+    body {
+      margin: 0;
+      color: var(--text);
+      font-family: var(--sans);
+      background:
+        radial-gradient(circle at 18% 10%, rgba(255, 120, 183, .18), transparent 28%),
+        radial-gradient(circle at 86% 16%, rgba(143, 122, 255, .2), transparent 32%),
+        radial-gradient(circle at 50% 100%, rgba(114, 230, 163, .08), transparent 36%),
+        var(--bg);
+      overflow: hidden;
+    }
+
+    button, textarea, input { font: inherit; }
+    button { cursor: pointer; }
+
+    .app {
+      height: 100%;
+      display: grid;
+      grid-template-columns: minmax(360px, 500px) 1fr;
+      gap: 14px;
+      padding: 14px;
+    }
+
+    .panel {
+      min-width: 0;
+      min-height: 0;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(18px);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .editor-panel {
+      display: grid;
+      grid-template-rows: auto auto auto 1fr auto;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 14px 16px 12px;
+      border-bottom: 1px solid var(--line);
+      background: linear-gradient(180deg, rgba(255,255,255,.045), transparent);
+    }
+
+    .brand { min-width: 0; }
+    .brand h1 {
+      margin: 0;
+      font-size: 18px;
+      line-height: 1.2;
+      letter-spacing: -.02em;
+    }
+    .brand p {
+      margin: 5px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    .badge {
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 10px;
+      border-radius: 999px;
+      color: #fff;
+      background: linear-gradient(135deg, rgba(255,120,183,.22), rgba(143,122,255,.25));
+      border: 1px solid rgba(255,255,255,.16);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      padding: 12px 12px 0;
+    }
+
+    .tab {
+      flex: 1;
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,.04);
+      color: var(--muted);
+      border-radius: 14px 14px 8px 8px;
+      padding: 10px;
+      transition: .16s ease;
+    }
+    .tab:hover { color: var(--text); border-color: var(--line-strong); }
+    .tab.active {
+      color: #fff;
+      border-color: rgba(255,120,183,.45);
+      background: linear-gradient(135deg, rgba(255,120,183,.18), rgba(143,122,255,.13));
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.08);
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 12px;
+      align-items: center;
+    }
+
+    .btn {
+      border: 1px solid var(--line);
+      color: var(--text);
+      background: rgba(255,255,255,.055);
+      border-radius: 12px;
+      padding: 9px 11px;
+      font-size: 13px;
+      line-height: 1;
+      transition: .15s ease;
+    }
+    .btn:hover {
+      transform: translateY(-1px);
+      border-color: var(--line-strong);
+      background: rgba(255,255,255,.085);
+    }
+    .btn.primary {
+      border-color: rgba(255,120,183,.55);
+      background: linear-gradient(135deg, rgba(255,120,183,.27), rgba(143,122,255,.22));
+    }
+    .btn.danger:hover {
+      border-color: rgba(255,123,123,.55);
+      color: #ffd7d7;
+    }
+    .btn.active {
+      border-color: rgba(114,230,163,.5);
+      background: rgba(114,230,163,.12);
+      color: #d8ffe7;
+    }
+    .file-input { display: none; }
+
+    .editor-wrap {
+      min-height: 0;
+      padding: 0 12px 12px;
+      display: grid;
+    }
+
+    #editor {
+      width: 100%;
+      min-height: 0;
+      resize: none;
+      border: 1px solid var(--line);
+      outline: none;
+      border-radius: 16px;
+      padding: 14px;
+      color: #f7f1e8;
+      background: rgba(5, 6, 10, .78);
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.62;
+      tab-size: 2;
+      box-shadow: inset 0 1px 20px rgba(0,0,0,.25);
+    }
+    #editor:focus {
+      border-color: rgba(255,120,183,.5);
+      box-shadow: inset 0 1px 20px rgba(0,0,0,.25), 0 0 0 3px rgba(255,120,183,.12);
+    }
+
+    .statusbar {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      align-items: center;
+      padding: 11px 14px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 12px;
+      background: rgba(0,0,0,.16);
+    }
+    .count strong { color: var(--text); }
+    .count.ok strong { color: var(--good); }
+    .count.warn strong { color: var(--warn); }
+    .count.over strong { color: var(--danger); }
+    .saved { color: var(--faint); white-space: nowrap; }
+
+    .preview-panel {
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      overflow: hidden;
+    }
+
+    .preview-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--line);
+      background: linear-gradient(180deg, rgba(255,255,255,.045), transparent);
+    }
+    .preview-title { min-width: 0; }
+    .preview-title h2 {
+      margin: 0;
+      font-size: 15px;
+      letter-spacing: -.01em;
+    }
+    .preview-title p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .device-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .stage {
+      min-width: 0;
+      min-height: 0;
+      overflow: auto;
+      padding: 28px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+    }
+
+    .device-shell {
+      width: 860px;
+      max-width: none;
+      min-height: 560px;
+      border: 1px solid rgba(255,255,255,.18);
+      border-radius: 24px;
+      background: #11131a;
+      box-shadow: 0 24px 80px rgba(0,0,0,.45);
+      overflow: hidden;
+      transition: width .18s ease, border-radius .18s ease, padding .18s ease;
+    }
+    .device-shell.mobile {
+      width: 390px;
+      border-radius: 34px;
+      padding: 10px;
+      background: linear-gradient(180deg, #1c1f2b, #0f1118);
+    }
+
+    .device-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      color: var(--faint);
+      border-bottom: 1px solid rgba(255,255,255,.1);
+      font-size: 12px;
+      background: rgba(0,0,0,.2);
+    }
+    .device-shell.mobile .device-bar { border-radius: 23px 23px 0 0; }
+    .dots { display: flex; gap: 6px; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: rgba(255,255,255,.25); }
+
+    #previewFrame {
+      display: block;
+      width: 100%;
+      min-height: 780px;
+      border: 0;
+      background: transparent;
+    }
+
+    .warnings {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 10px 14px;
+      border-top: 1px solid var(--line);
+      min-height: 43px;
+      align-items: center;
+      color: var(--muted);
+      font-size: 12px;
+      background: rgba(0,0,0,.17);
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,.045);
+    }
+    .pill.warn { border-color: rgba(255,211,106,.42); color: #ffe3a0; background: rgba(255,211,106,.08); }
+    .pill.danger { border-color: rgba(255,123,123,.42); color: #ffd1d1; background: rgba(255,123,123,.08); }
+    .pill.good { border-color: rgba(114,230,163,.42); color: #d7ffe6; background: rgba(114,230,163,.08); }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 24px;
+      transform: translateX(-50%) translateY(20px);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 50;
+      padding: 11px 14px;
+      border-radius: 999px;
+      color: #fff;
+      background: rgba(18, 19, 26, .92);
+      border: 1px solid rgba(255,255,255,.14);
+      box-shadow: 0 12px 40px rgba(0,0,0,.42);
+      transition: .18s ease;
+      font-size: 13px;
+    }
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+
+    @media (max-width: 900px) {
+      body { overflow: auto; }
+      .app {
+        min-height: 100%;
+        height: auto;
+        grid-template-columns: 1fr;
+        grid-template-rows: minmax(600px, 72vh) minmax(560px, 1fr);
+      }
+      .preview-panel { order: 1; }
+      .editor-panel { order: 2; min-height: 620px; }
+      .stage { padding: 18px; justify-content: flex-start; }
+    }
+
+    @media (max-width: 560px) {
+      .app { padding: 9px; gap: 9px; }
+      .panel { border-radius: 18px; }
+      .topbar, .preview-head { align-items: flex-start; flex-direction: column; }
+      .toolbar { gap: 7px; }
+      .btn { padding: 8px 9px; }
+      .tabs { flex-direction: column; }
+      .stage { padding: 12px; }
+      .warnings { align-items: flex-start; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <section class="panel editor-panel" aria-label="HTML 입력 패널">
+      <header class="topbar">
+        <div class="brand">
+          <h1>케덕 HTML 미리보기 툴</h1>
+          <p>캐릭터 소개 / 크리에이터 코멘트를 붙여넣고 바로 확인하기</p>
+        </div>
+        <span class="badge">Auto Save ON</span>
+      </header>
+
+      <nav class="tabs" aria-label="작성 영역 선택">
+        <button class="tab active" data-tab="character" type="button">캐릭터 소개</button>
+        <button class="tab" data-tab="creator" type="button">크리에이터 코멘트</button>
+      </nav>
+
+      <div class="toolbar">
+        <button class="btn primary" id="copyBtn" type="button">전체 복사</button>
+        <button class="btn" id="downloadBtn" type="button">HTML 저장</button>
+        <button class="btn" id="loadBtn" type="button">파일 불러오기</button>
+        <input class="file-input" id="fileInput" type="file" accept=".html,.htm,.txt" />
+        <button class="btn danger" id="clearBtn" type="button">지우기</button>
+      </div>
+
+      <div class="editor-wrap">
+        <textarea id="editor" spellcheck="false" placeholder="여기에 케덕용 HTML 코드를 붙여넣어 주세요."></textarea>
+      </div>
+
+      <footer class="statusbar">
+        <div class="count ok" id="counter">제한: <strong>15,000</strong> 자 · 현재 HTML: <strong>0</strong> 자 · 텍스트: <strong>0</strong> 자</div>
+        <div class="saved" id="savedAt">저장 대기</div>
+      </footer>
+    </section>
+
+    <section class="panel preview-panel" aria-label="HTML 미리보기 패널">
+      <header class="preview-head">
+        <div class="preview-title">
+          <h2>HTML Preview</h2>
+          <p>PC는 860px, MO는 390px 기준 · 미리보기 더블클릭 시 코드 위치로 이동</p>
+        </div>
+        <div class="device-controls" aria-label="미리보기 기기 선택">
+          <button class="btn active" data-device="pc" type="button">PC</button>
+          <button class="btn" data-device="mobile" type="button">MO</button>
+        </div>
+      </header>
+
+      <div class="stage" id="stage">
+        <div class="device-shell pc" id="deviceShell">
+          <div class="device-bar">
+            <span class="dots"><i class="dot"></i><i class="dot"></i><i class="dot"></i></span>
+            <span id="frameLabel">PC · 860px</span>
+          </div>
+          <iframe id="previewFrame" title="HTML 미리보기" sandbox="allow-same-origin"></iframe>
+        </div>
+      </div>
+
+      <div class="warnings" id="warnings">
+        <span class="pill good">문제 없음</span>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const STORAGE_KEY = 'hayley-keduck-html-preview-v2';
+      const LIMITS = {
+        character: 15000,
+        creator: 30000
+      };
+      const TAB_LABELS = {
+        character: '캐릭터 소개',
+        creator: '크리에이터 코멘트'
+      };
+      const DEVICE_WIDTHS = {
+        pc: 860,
+        mobile: 390
+      };
+      const DEFAULT_STATE = {
+        currentTab: 'character',
+        device: 'pc',
+        drafts: { character: '', creator: '' }
+      };
+
+      const $ = (selector, root = document) => root.querySelector(selector);
+      const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+
+      const els = {
+        editor: $('#editor'),
+        counter: $('#counter'),
+        savedAt: $('#savedAt'),
+        tabs: $$('.tab'),
+        deviceButtons: $$('[data-device]'),
+        copyBtn: $('#copyBtn'),
+        downloadBtn: $('#downloadBtn'),
+        loadBtn: $('#loadBtn'),
+        fileInput: $('#fileInput'),
+        clearBtn: $('#clearBtn'),
+        deviceShell: $('#deviceShell'),
+        previewFrame: $('#previewFrame'),
+        frameLabel: $('#frameLabel'),
+        warnings: $('#warnings'),
+        toast: $('#toast')
+      };
+
+      let state = loadState();
+      let saveTimer = null;
+      let renderTimer = null;
+      let toastTimer = null;
+      let sourceMap = [];
+
+      init();
+
+      function init() {
+        applyStateToUI();
+        bindEvents();
+        renderSoon(true);
+        setSavedText('자동저장 준비됨');
+      }
+
+      function bindEvents() {
+        els.editor.addEventListener('input', () => {
+          state.drafts[state.currentTab] = els.editor.value;
+          updateCounter();
+          updateWarnings();
+          saveSoon();
+          renderSoon();
+        });
+
+        els.editor.addEventListener('keydown', (event) => {
+          if (event.key === 'Tab') {
+            event.preventDefault();
+            insertAtCursor('  ');
+          }
+          if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+            event.preventDefault();
+            downloadCurrent();
+          }
+        });
+
+        els.tabs.forEach((tab) => {
+          tab.addEventListener('click', () => switchTab(tab.dataset.tab));
+        });
+
+        els.deviceButtons.forEach((button) => {
+          button.addEventListener('click', () => setDevice(button.dataset.device));
+        });
+
+        els.copyBtn.addEventListener('click', copyCurrent);
+        els.downloadBtn.addEventListener('click', downloadCurrent);
+        els.loadBtn.addEventListener('click', () => els.fileInput.click());
+        els.fileInput.addEventListener('change', loadFile);
+        els.clearBtn.addEventListener('click', clearCurrent);
+        els.previewFrame.addEventListener('load', bindPreviewInteractions);
+      }
+
+      function loadState() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+          return mergeState(DEFAULT_STATE, saved || {});
+        } catch (error) {
+          return structuredClone(DEFAULT_STATE);
+        }
+      }
+
+      function mergeState(base, saved) {
+        return {
+          ...base,
+          ...saved,
+          currentTab: saved.currentTab && base.drafts[saved.currentTab] !== undefined ? saved.currentTab : base.currentTab,
+          device: DEVICE_WIDTHS[saved.device] ? saved.device : base.device,
+          drafts: { ...base.drafts, ...(saved.drafts || {}) }
+        };
+      }
+
+      function saveSoon() {
+        clearTimeout(saveTimer);
+        setSavedText('저장 중…');
+        saveTimer = setTimeout(() => {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          setSavedText('자동저장 완료 · ' + timeNow());
+        }, 220);
+      }
+
+      function setSavedText(text) {
+        els.savedAt.textContent = text;
+      }
+
+      function applyStateToUI() {
+        els.editor.value = state.drafts[state.currentTab] || '';
+        els.tabs.forEach(tab => tab.classList.toggle('active', tab.dataset.tab === state.currentTab));
+        setDevice(state.device, false);
+        updateCounter();
+        updateWarnings();
+      }
+
+      function switchTab(tabName) {
+        state.drafts[state.currentTab] = els.editor.value;
+        state.currentTab = tabName;
+        els.editor.value = state.drafts[tabName] || '';
+        els.tabs.forEach(tab => tab.classList.toggle('active', tab.dataset.tab === tabName));
+        updateCounter();
+        updateWarnings();
+        saveSoon();
+        renderSoon(true);
+        els.editor.focus();
+      }
+
+      function setDevice(device, shouldSave = true) {
+        state.device = device;
+        els.deviceButtons.forEach(button => {
+          button.classList.toggle('active', button.dataset.device === device);
+        });
+
+        const width = DEVICE_WIDTHS[device];
+        els.deviceShell.classList.toggle('mobile', device === 'mobile');
+        els.deviceShell.classList.toggle('pc', device === 'pc');
+        els.frameLabel.textContent = (device === 'mobile' ? 'MO' : 'PC') + ' · ' + width + 'px';
+
+        if (shouldSave) saveSoon();
+        renderSoon(true);
+      }
+
+      function updateCounter() {
+        const html = els.editor.value;
+        const htmlLength = html.length;
+        const textLength = stripTags(html).trim().length;
+        const limit = LIMITS[state.currentTab];
+        const ratio = htmlLength / limit;
+        els.counter.innerHTML = `제한: <strong>${limit.toLocaleString('ko-KR')}</strong> 자 · 현재 HTML: <strong>${htmlLength.toLocaleString('ko-KR')}</strong> 자 · 텍스트: <strong>${textLength.toLocaleString('ko-KR')}</strong> 자`;
+        els.counter.className = 'count ' + (ratio > 1 ? 'over' : ratio > .88 ? 'warn' : 'ok');
+      }
+
+      function updateWarnings() {
+        const html = els.editor.value;
+        const warnings = [];
+
+        if (!html.trim()) warnings.push({ type: 'warn', text: '입력된 HTML 없음' });
+        if (/<script[\s>]/i.test(html)) warnings.push({ type: 'danger', text: '<script> 태그는 미리보기에서 제거됨' });
+        if (/\son[a-z]+\s*=/i.test(html)) warnings.push({ type: 'danger', text: 'onclick/onerror 같은 이벤트 속성 제거됨' });
+        if (/javascript\s*:/i.test(html)) warnings.push({ type: 'danger', text: 'javascript: URL 제거됨' });
+        if (/<iframe[\s>]/i.test(html)) warnings.push({ type: 'warn', text: 'iframe은 미리보기에서 제거됨' });
+        if (!/max-width\s*:/i.test(html) && html.trim()) warnings.push({ type: 'warn', text: 'max-width 없음: 케덕에서 폭이 튈 수 있음' });
+        if (html.length > LIMITS[state.currentTab]) warnings.push({ type: 'danger', text: `${TAB_LABELS[state.currentTab]} 제한 초과` });
+
+        if (!warnings.length) {
+          els.warnings.innerHTML = '<span class="pill good">문제 없음</span>';
+          return;
+        }
+        els.warnings.innerHTML = warnings.map(item => `<span class="pill ${item.type}">${escapeHTML(item.text)}</span>`).join('');
+      }
+
+      function renderSoon(force = false) {
+        clearTimeout(renderTimer);
+        renderTimer = setTimeout(renderNow, force ? 0 : 120);
+      }
+
+      function renderNow() {
+        const raw = els.editor.value;
+        const annotated = annotateSourceHTML(raw);
+        sourceMap = annotated.map;
+        const safeHTML = sanitizeHTML(annotated.html);
+        els.previewFrame.srcdoc = buildPreviewDocument(safeHTML);
+      }
+
+      function buildPreviewDocument(content) {
+        return `<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; min-height: 100%; background: transparent; }
+  body {
+    color: #111;
+    font-family: Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+    padding: 0;
+    overflow-wrap: anywhere;
+  }
+  img, video { max-width: 100%; height: auto; }
+  * { box-sizing: border-box; }
+  #preview-root { width: 100%; min-height: 100%; }
+  .__empty_preview__ {
+    min-height: 260px;
+    display:flex;align-items:center;justify-content:center;text-align:center;
+    color:#d7dbe8;border:1px dashed rgba(255,255,255,.24);border-radius:18px;background:rgba(255,255,255,.06);
+    font: 14px/1.7 system-ui, sans-serif;
+  }
+  .__kdv_selected__ {
+    outline: 2px solid rgba(255, 120, 183, .95) !important;
+    outline-offset: 3px !important;
+    box-shadow: 0 0 0 5px rgba(255, 120, 183, .18) !important;
+  }
+</style>
+</head>
+<body>
+<div id="preview-root">${content || '<div class="__empty_preview__">왼쪽에 HTML을 붙여넣으면<br>여기에 미리보기가 나와.</div>'}</div>
+</body>
+</html>`;
+      }
+
+      function annotateSourceHTML(html) {
+        const map = [];
+        let index = 0;
+
+        const annotatedHTML = String(html || '').replace(/<([a-zA-Z][\w:-]*)([^<>]*?)>/g, (match, tagName, rest, offset) => {
+          const id = String(index++);
+          const attr = ` data-keduck-source-id="${id}"`;
+          const annotatedTag = match.endsWith('/>')
+            ? match.slice(0, -2) + attr + ' />'
+            : match.slice(0, -1) + attr + '>';
+
+          map.push({
+            id,
+            start: offset,
+            end: offset + match.length,
+            tagName: tagName.toLowerCase()
+          });
+
+          return annotatedTag;
+        });
+
+        return { html: annotatedHTML, map };
+      }
+
+      function bindPreviewInteractions() {
+        const doc = els.previewFrame.contentDocument;
+        if (!doc) return;
+
+        doc.addEventListener('dblclick', (event) => {
+          const target = event.target && event.target.closest
+            ? event.target.closest('[data-keduck-source-id]')
+            : null;
+          if (!target) return;
+
+          event.preventDefault();
+          event.stopPropagation();
+
+          doc.querySelectorAll('.__kdv_selected__').forEach(node => node.classList.remove('__kdv_selected__'));
+          target.classList.add('__kdv_selected__');
+          setTimeout(() => target.classList.remove('__kdv_selected__'), 900);
+
+          selectSourceFromPreview(target.getAttribute('data-keduck-source-id'));
+        }, true);
+      }
+
+      function selectSourceFromPreview(id) {
+        const item = sourceMap.find(entry => entry.id === id);
+        if (!item) {
+          showToast('해당 위치를 찾지 못했어. HTML이 자동 보정된 부분일 수 있어.');
+          return;
+        }
+
+        els.editor.focus();
+        els.editor.setSelectionRange(item.start, item.end);
+
+        const before = els.editor.value.slice(0, item.start);
+        const lineIndex = before.split('\n').length - 1;
+        const style = getComputedStyle(els.editor);
+        const lineHeight = parseFloat(style.lineHeight) || 20;
+        els.editor.scrollTop = Math.max(0, (lineIndex * lineHeight) - (els.editor.clientHeight / 2));
+
+        showToast(`미리보기에서 선택한 <${item.tagName}> 위치로 이동했어.`);
+      }
+
+      function sanitizeHTML(html) {
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(html, 'text/html');
+
+        doc.querySelectorAll('script, iframe, object, embed, base').forEach(node => node.remove());
+
+        doc.body.querySelectorAll('*').forEach((node) => {
+          [...node.attributes].forEach((attr) => {
+            const name = attr.name.toLowerCase();
+            const value = String(attr.value || '').trim().toLowerCase().replace(/\s+/g, '');
+            if (name.startsWith('on')) node.removeAttribute(attr.name);
+            if (['href', 'src', 'xlink:href', 'formaction'].includes(name) && value.startsWith('javascript:')) node.removeAttribute(attr.name);
+            if (name === 'srcdoc') node.removeAttribute(attr.name);
+          });
+        });
+
+        return doc.body.innerHTML;
+      }
+
+      async function copyCurrent() {
+        const text = els.editor.value;
+        try {
+          await navigator.clipboard.writeText(text);
+          showToast('복사 완료! 그대로 케덕에 붙여넣으면 됨 ✨');
+        } catch (error) {
+          els.editor.select();
+          document.execCommand('copy');
+          showToast('복사 완료!');
+        }
+      }
+
+      function downloadCurrent() {
+        const content = els.editor.value;
+        const blob = new Blob([content], { type: 'text/html;charset=utf-8' });
+        const now = new Date();
+        const stamp = [now.getFullYear(), pad(now.getMonth() + 1), pad(now.getDate())].join('') + '_' + [pad(now.getHours()), pad(now.getMinutes())].join('');
+        const filename = `keduck_${state.currentTab}_${stamp}.html`;
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+        showToast('HTML 파일로 저장했어.');
+      }
+
+      function loadFile(event) {
+        const file = event.target.files && event.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = () => {
+          els.editor.value = String(reader.result || '');
+          state.drafts[state.currentTab] = els.editor.value;
+          updateCounter();
+          updateWarnings();
+          saveSoon();
+          renderSoon(true);
+          showToast('파일을 불러왔어.');
+        };
+        reader.onerror = () => showToast('파일을 읽지 못했어.');
+        reader.readAsText(file, 'utf-8');
+        event.target.value = '';
+      }
+
+      function clearCurrent() {
+        const ok = confirm(`${TAB_LABELS[state.currentTab]} 내용을 지울까? 자동저장된 내용도 같이 비워져.`);
+        if (!ok) return;
+
+        els.editor.value = '';
+        state.drafts[state.currentTab] = '';
+        updateCounter();
+        updateWarnings();
+        saveSoon();
+        renderSoon(true);
+        showToast('비웠어.');
+      }
+
+      function insertAtCursor(text) {
+        const start = els.editor.selectionStart;
+        const end = els.editor.selectionEnd;
+        els.editor.value = els.editor.value.slice(0, start) + text + els.editor.value.slice(end);
+        els.editor.setSelectionRange(start + text.length, start + text.length);
+        els.editor.dispatchEvent(new Event('input'));
+      }
+
+      function stripTags(html) {
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        return doc.body.textContent || '';
+      }
+
+      function escapeHTML(str) {
+        return String(str).replace(/[&<>'"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[char]));
+      }
+
+      function pad(number) {
+        return String(number).padStart(2, '0');
+      }
+
+      function timeNow() {
+        const now = new Date();
+        return `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+      }
+
+      function showToast(message) {
+        clearTimeout(toastTimer);
+        els.toast.textContent = message;
+        els.toast.classList.add('show');
+        toastTimer = setTimeout(() => els.toast.classList.remove('show'), 1800);
+      }
+    })();
+  </script>
+</body>
+</html>
